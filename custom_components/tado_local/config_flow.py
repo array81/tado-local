@@ -9,6 +9,7 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .const import (
     DOMAIN,
+    bridge_serial,
     CONF_IP_ADDRESS,
     CONF_PORT,
     CONF_UPDATE_INTERVAL,
@@ -16,8 +17,12 @@ from .const import (
     DEFAULT_PORT,
 )
 
-async def validate_input(hass: HomeAssistant, data: Dict[str, Any]) -> None:
-    """Valida l'input utente tentando una connessione."""
+async def validate_input(hass: HomeAssistant, data: Dict[str, Any]) -> Optional[str]:
+    """Valida l'input utente tentando una connessione.
+
+    Returns the serial number of the Internet Bridge served by this TadoLocal
+    server (used as config entry unique ID), or None if it is not reported.
+    """
     ip = data[CONF_IP_ADDRESS]
     port = data[CONF_PORT]
     # Usa un endpoint leggero per il test
@@ -32,6 +37,21 @@ async def validate_input(hass: HomeAssistant, data: Dict[str, Any]) -> None:
                 js = await response.json()
                 if js.get("service") != "Tado Local":
                     raise Exception("not_tado_local")
+            return await _async_get_bridge_serial(session, f"http://{ip}:{port}")
+
+
+async def _async_get_bridge_serial(session: aiohttp.ClientSession, base_url: str) -> Optional[str]:
+    """Return the Internet Bridge serial reported by a TadoLocal server."""
+    try:
+        async with async_timeout.timeout(5):
+            async with session.get(f"{base_url}/devices") as response:
+                if response.status != 200:
+                    return None
+                js = await response.json()
+    except Exception:
+        return None
+    devices = js.get("devices", js) if isinstance(js, dict) else js
+    return bridge_serial(devices)
 
 
 class TadoLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -57,12 +77,18 @@ class TadoLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             try:
-                await validate_input(self.hass, user_input)
+                serial = await validate_input(self.hass, user_input)
             except Exception:
                 errors["base"] = "cannot_connect"
             else:
-                await self.async_set_unique_id("tado_local_server")
-                self._abort_if_unique_id_configured()
+                # One entry per TadoLocal server / Internet Bridge
+                self._async_abort_entries_match({
+                    CONF_IP_ADDRESS: user_input[CONF_IP_ADDRESS],
+                    CONF_PORT: user_input[CONF_PORT],
+                })
+                if serial:
+                    await self.async_set_unique_id(serial)
+                    self._abort_if_unique_id_configured()
 
                 return self.async_create_entry(
                     title=f"Tado Local ({user_input[CONF_IP_ADDRESS]})",  
@@ -97,11 +123,13 @@ class TadoLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data = await resp.json()
                     if data.get("service") != "Tado Local":
                         return self.async_abort(reason="not_tado_local")
+                serial = await _async_get_bridge_serial(session, f"http://{host}:{port}")
         except Exception:
             return self.async_abort(reason="cannot_connect")
 
-        # Prevent duplicates
-        await self.async_set_unique_id("tado_local_server")
+        # Prevent duplicates: one entry per TadoLocal server / Internet Bridge
+        self._async_abort_entries_match({CONF_IP_ADDRESS: host, CONF_PORT: port})
+        await self.async_set_unique_id(serial or f"{host}:{port}")
         self._abort_if_unique_id_configured()
 
         # Store discovery info for confirm step
