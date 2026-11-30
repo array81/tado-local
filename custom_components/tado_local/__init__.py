@@ -113,7 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # several TadoLocal servers (one per Internet Bridge) can be added.
     namespace = bridge_serial(coordinator.data.get("devices", [])) or entry.entry_id
     coordinator.namespace = namespace
-    _async_migrate_to_namespace(hass, entry, namespace)
+    await _async_migrate_to_namespace(hass, entry, namespace)
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
@@ -138,8 +138,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-@callback
-def _async_migrate_to_namespace(hass: HomeAssistant, entry: ConfigEntry, namespace: str) -> None:
+async def _async_migrate_to_namespace(hass: HomeAssistant, entry: ConfigEntry, namespace: str) -> None:
     """Move registry entries of this entry from the legacy IDs to namespaced IDs.
 
     Up to now unique IDs were built from the TadoLocal zone/device IDs only
@@ -162,7 +161,7 @@ def _async_migrate_to_namespace(hass: HomeAssistant, entry: ConfigEntry, namespa
             return None
         return {"new_unique_id": new}
 
-    er.async_migrate_entries(hass, entry.entry_id, _migrate_entity)
+    await er.async_migrate_entries(hass, entry.entry_id, _migrate_entity)
 
     dev_reg = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
