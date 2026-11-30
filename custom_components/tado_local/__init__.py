@@ -6,15 +6,27 @@ import async_timeout
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 from homeassistant.components.persistent_notification import async_create
 
-from .services import async_setup_services
-from .const import DOMAIN, CONF_IP_ADDRESS, CONF_PORT, CONF_UPDATE_INTERVAL, PLATFORMS
+from .services import async_setup_services, async_unload_services
+from .const import (
+    DOMAIN,
+    CONF_IP_ADDRESS,
+    CONF_PORT,
+    CONF_UPDATE_INTERVAL,
+    PLATFORMS,
+    LEGACY_UNIQUE_ID_PREFIX,
+    bridge_serial,
+    device_identifier,
+    unique_id,
+    zone_identifier,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,15 +75,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                                             async_create(
                                                 hass,
                                                 f"{cloud_api.get('message', '')}\nUsercode: {cloud_api.get('user_code')}, Expires in: {cloud_api.get('auth_expires_in')} seconds.",
-                                                title="Tado Local: Cloud Authentication Required",
-                                                notification_id="tado_local_cloud_auth",
+                                                title=f"Tado Local: Cloud Authentication Required ({base_url})",
+                                                notification_id=f"tado_local_cloud_auth_{entry.entry_id}",
                                             )
                                         else:
                                             async_create(
                                                 hass,
                                                 "Look in TadoLocal Sever log for details.",
-                                                title="Tado Local: Cloud Authentication Required",
-                                                notification_id="tado_local_cloud_auth",
+                                                title=f"Tado Local: Cloud Authentication Required ({base_url})",
+                                                notification_id=f"tado_local_cloud_auth_{entry.entry_id}",
                                             )
 
 
@@ -97,6 +109,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await coordinator.async_config_entry_first_refresh()
 
+    # Namespace for unique IDs and device identifiers of this entry, so that
+    # several TadoLocal servers (one per Internet Bridge) can be added.
+    namespace = bridge_serial(coordinator.data.get("devices", [])) or entry.entry_id
+    coordinator.namespace = namespace
+    _async_migrate_to_namespace(hass, entry, namespace)
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
         "coordinator": coordinator,
@@ -115,9 +133,58 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Listener per ricaricare se le opzioni cambiano
     entry.async_on_unload(entry.add_update_listener(update_listener))
 
-    await async_setup_services(hass, coordinator, base_url)
-    
+    await async_setup_services(hass)
+
     return True
+
+
+@callback
+def _async_migrate_to_namespace(hass: HomeAssistant, entry: ConfigEntry, namespace: str) -> None:
+    """Move registry entries of this entry from the legacy IDs to namespaced IDs.
+
+    Up to now unique IDs were built from the TadoLocal zone/device IDs only
+    (e.g. "tado_local_zone_1"). This migration prefixes them with the bridge
+    serial (e.g. "IB1234567890_tado_local_zone_1"). Entity IDs, names, areas,
+    history and everything that references the entities stay unchanged.
+    The migration is idempotent and only touches entries of this config entry.
+    """
+    ent_reg = er.async_get(hass)
+    prefix = f"{namespace}_"
+
+    @callback
+    def _migrate_entity(entity_entry: er.RegistryEntry):
+        old = entity_entry.unique_id
+        if old.startswith(prefix) or not old.startswith(LEGACY_UNIQUE_ID_PREFIX):
+            return None
+        new = unique_id(namespace, old)
+        if ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new):
+            _LOGGER.warning("Cannot migrate %s: unique ID %s already exists", entity_entry.entity_id, new)
+            return None
+        return {"new_unique_id": new}
+
+    er.async_migrate_entries(hass, entry.entry_id, _migrate_entity)
+
+    dev_reg = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        new_identifiers = set()
+        changed = False
+        for ident in device.identifiers:
+            # Legacy identifiers are 3-tuples: (DOMAIN, "zone"|"device", id)
+            if len(ident) == 3 and ident[0] == DOMAIN and ident[1] in ("zone", "device"):
+                kind, local_id = ident[1], ident[2]
+                new_identifiers.add(
+                    zone_identifier(namespace, local_id)
+                    if kind == "zone"
+                    else device_identifier(namespace, local_id)
+                )
+                changed = True
+            else:
+                new_identifiers.add(ident)
+        if changed:
+            dev_reg.async_update_device(device.id, new_identifiers=new_identifiers)
+
+    if entry.unique_id != namespace and namespace != entry.entry_id:
+        hass.config_entries.async_update_entry(entry, unique_id=namespace)
 
 async def update_listener(hass: HomeAssistant, entry: ConfigEntry):
     """Ricarica l'integrazione quando le opzioni cambiano."""
@@ -184,4 +251,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
+        if not hass.data[DOMAIN]:
+            await async_unload_services(hass)
     return unload_ok
