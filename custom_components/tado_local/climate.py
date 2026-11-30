@@ -20,7 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN, MANUFACTURER, format_model
+from .const import DOMAIN, MANUFACTURER, format_model, unique_id, zone_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ class TadoLocalClimate(CoordinatorEntity, ClimateEntity):
         self._zone_id = initial_data.get("zone_id") or initial_data.get("id")
         self._attr_name = "" # remove double name from Climate control 
         self._device_name = initial_data.get("name", f"Zone {self._zone_id}")
-        self._attr_unique_id = f"tado_local_zone_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_zone_{self._zone_id}")
         self._base_url = base_url
         self._attr_preset_mode = PRESET_NONE
         self._update_preset_count = 0
@@ -75,7 +75,7 @@ class TadoLocalClimate(CoordinatorEntity, ClimateEntity):
     def device_info(self):
         """Device Info per la Zona Logica."""
         return {
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._device_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"), # Usa "Zone Control" formattato

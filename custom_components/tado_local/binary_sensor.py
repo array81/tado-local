@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.network import get_url
 
-from .const import DOMAIN, MANUFACTURER, format_model, MASTER_DEVICE
+from .const import DOMAIN, MANUFACTURER, format_model, MASTER_DEVICE, unique_id, zone_identifier, device_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,14 +59,14 @@ class TadoZoneHeating(CoordinatorEntity, BinarySensorEntity):
         super().__init__(coordinator)
         self._zone_id = zone_data.get("zone_id") or zone_data.get("id")
         self._zone_name = zone_data.get("name")
-        self._attr_unique_id = f"tado_local_heating_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_heating_{self._zone_id}")
         self._tado_zone_id = zone_data.get("tado_zone_id", "")
 
     @property
     def device_info(self):
         return {
             "configuration_url": f"https://app.tado.com/en/main/home/zoneV2/{self._tado_zone_id}/",
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -93,14 +93,14 @@ class TadoZoneCooling(CoordinatorEntity, BinarySensorEntity):
         super().__init__(coordinator)
         self._zone_id = zone_data.get("zone_id") or zone_data.get("id")
         self._zone_name = zone_data.get("name")
-        self._attr_unique_id = f"tado_local_cooling_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_cooling_{self._zone_id}")
         self._tado_zone_id = zone_data.get("tado_zone_id", "")
 
     @property
     def device_info(self):
         return {
             "configuration_url": f"https://app.tado.com/en/main/home/zoneV2/{self._tado_zone_id}/",
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -128,14 +128,14 @@ class TadoZoneOpenWindow(CoordinatorEntity, BinarySensorEntity):
         super().__init__(coordinator)
         self._zone_id = zone_data.get("zone_id") or zone_data.get("id")
         self._zone_name = zone_data.get("name")
-        self._attr_unique_id = f"tado_local_window_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_window_{self._zone_id}")
         self._tado_zone_id = zone_data.get("tado_zone_id", "")
 
     @property
     def device_info(self):
         return {
             "configuration_url": f"https://app.tado.com/en/main/home/zoneV2/{self._tado_zone_id}/",
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -164,12 +164,12 @@ class TadoDeviceBattery(CoordinatorEntity, BinarySensorEntity):
         if not self._serial:
             self._serial = f"Unknown_{self._device_id}"
 
-        self._attr_unique_id = f"tado_local_batt_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_batt_{self._device_id}")
         
         via_device = None
         zone_id = device_data.get("zone_id")
         if zone_id:
-            via_device = (DOMAIN, "zone", zone_id)
+            via_device = zone_identifier(self.coordinator.namespace, zone_id)
 
         raw_model = device_data.get("device_type", "Device")
         model = device_data.get("model")
@@ -179,7 +179,7 @@ class TadoDeviceBattery(CoordinatorEntity, BinarySensorEntity):
 
         self._device_info_data = {
             "configuration_url": f"https://app.tado.com/en/main/settings/home/rooms-and-devices/device/{self._serial}",
-            "identifiers": {(DOMAIN, "device", self._device_id)},
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)},
             "name": f"Tado {self._serial}",
             "manufacturer": MANUFACTURER,
             "model": format_model(raw_model),
@@ -212,9 +212,9 @@ class TadoBridgeConnected(CoordinatorEntity, BinarySensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_bridge_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_bridge_{self._device_id}")
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -238,9 +238,9 @@ class TadoCloudEnbled(CoordinatorEntity, BinarySensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_cloud_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_cloud_{self._device_id}")
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -267,10 +267,10 @@ class TadoCloudAuthtenticated(CoordinatorEntity, BinarySensorEntity):
     def __init__(self, coordinator, device_data, base_url):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_auth{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_auth{self._device_id}")
         self._base_url = base_url
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)},
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)},
             "configuration_url": self._base_url
         }
 

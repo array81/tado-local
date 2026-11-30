@@ -10,7 +10,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, MANUFACTURER, format_model, MASTER_DEVICE
+from .const import DOMAIN, MANUFACTURER, format_model, MASTER_DEVICE, unique_id, zone_identifier, device_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ class TadoZoneBaseSensor(CoordinatorEntity, SensorEntity):
     @property
     def device_info(self):
         return {
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -82,7 +82,7 @@ class TadoZoneHumidity(TadoZoneBaseSensor):
 
     def __init__(self, coordinator, zone_data):
         super().__init__(coordinator, zone_data)
-        self._attr_unique_id = f"tado_local_hum_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_hum_{self._zone_id}")
 
     @property
     def native_value(self):
@@ -99,7 +99,7 @@ class TadoZoneCurrentTemp(TadoZoneBaseSensor):
 
     def __init__(self, coordinator, zone_data):
         super().__init__(coordinator, zone_data)
-        self._attr_unique_id = f"tado_local_cur_temp_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_cur_temp_{self._zone_id}")
 
     @property
     def native_value(self):
@@ -116,7 +116,7 @@ class TadoZoneTargetTemp(TadoZoneBaseSensor):
 
     def __init__(self, coordinator, zone_data):
         super().__init__(coordinator, zone_data)
-        self._attr_unique_id = f"tado_local_target_temp_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_target_temp_{self._zone_id}")
 
     @property
     def native_value(self):
@@ -138,17 +138,17 @@ class TadoDeviceSerial(CoordinatorEntity, SensorEntity):
         if not self._serial:
             self._serial = f"Unknown_{self._device_id}"
             
-        self._attr_unique_id = f"tado_local_serial_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_serial_{self._device_id}")
         
         via_device = None
         zone_id = device_data.get("zone_id")
         if zone_id:
-            via_device = (DOMAIN, "zone", zone_id)
+            via_device = zone_identifier(self.coordinator.namespace, zone_id)
             
         raw_model = device_data.get("device_type", "Device")
         
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)},
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)},
             "name": f"Tado {self._serial}",
             "manufacturer": MANUFACTURER,
             "model": format_model(raw_model),
@@ -180,10 +180,10 @@ class TadoDeviceServer(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_server_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_server_{self._device_id}")
        
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -208,10 +208,10 @@ class TadoDeviceServerVersion(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_server_version_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_server_version_{self._device_id}")
        
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -237,9 +237,9 @@ class TadoApiDayLimit(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_api_limit_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_api_limit_{self._device_id}")
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -263,9 +263,9 @@ class TadoApiCallsLeft(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_api_remaining_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_api_remaining_{self._device_id}")
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property
@@ -290,9 +290,9 @@ class TadoApiCallsUsed(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, device_data):
         super().__init__(coordinator)
         self._device_id = device_data.get("device_id") or device_data.get("id")
-        self._attr_unique_id = f"tado_local_api_used_{self._device_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_api_used_{self._device_id}")
         self._device_info_data = {
-            "identifiers": {(DOMAIN, "device", self._device_id)}
+            "identifiers": {device_identifier(self.coordinator.namespace, self._device_id)}
         }
 
     @property

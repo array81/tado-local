@@ -9,7 +9,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.util import slugify
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from .const import DOMAIN, MANUFACTURER, format_model
+from .const import DOMAIN, MANUFACTURER, format_model, unique_id, zone_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class TadoWindowOpenTimeout(CoordinatorEntity, TextEntity):
         super().__init__(coordinator)
         self._zone_id = zone_data.get("zone_id") or zone_data.get("id")
         self._zone_name = zone_data.get("name") or f"Zone {self._zone_id}"
-        self._attr_unique_id = f"tado_local_window_open_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_window_open_{self._zone_id}")
         self._attr_suggested_object_id = f"{slugify(self._zone_name)}_window_open_timeout"
         self._tado_zone_id = zone_data.get("tado_zone_id", "")
         self._base_url = base_url
@@ -53,7 +53,7 @@ class TadoWindowOpenTimeout(CoordinatorEntity, TextEntity):
     @property
     def device_info(self):
         return {
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -66,7 +66,8 @@ class TadoWindowOpenTimeout(CoordinatorEntity, TextEntity):
         for zone in zones:
             zid = zone.get("zone_id") or zone.get("id")
             if zid == self._zone_id:
-                return str(zone.get("window_open_time", 0))
+                value = zone.get("window_open_time")
+                return None if value is None else str(value)
         return ""
 
     async def async_set_value(self, value: str) -> None:
@@ -104,7 +105,7 @@ class TadoWindowRestTimeout(CoordinatorEntity, TextEntity):
         super().__init__(coordinator)
         self._zone_id = zone_data.get("zone_id") or zone_data.get("id")
         self._zone_name = zone_data.get("name") or f"Zone {self._zone_id}"
-        self._attr_unique_id = f"tado_local_window_rest_{self._zone_id}"
+        self._attr_unique_id = unique_id(self.coordinator.namespace, f"tado_local_window_rest_{self._zone_id}")
         self._attr_suggested_object_id = f"{slugify(self._zone_name)}_window_rest_timeout"
 
         self._tado_zone_id = zone_data.get("tado_zone_id", "")
@@ -113,7 +114,7 @@ class TadoWindowRestTimeout(CoordinatorEntity, TextEntity):
     @property
     def device_info(self):
         return {
-            "identifiers": {(DOMAIN, "zone", self._zone_id)},
+            "identifiers": {zone_identifier(self.coordinator.namespace, self._zone_id)},
             "name": self._zone_name,
             "manufacturer": MANUFACTURER,
             "model": format_model("zone_control"),
@@ -126,7 +127,8 @@ class TadoWindowRestTimeout(CoordinatorEntity, TextEntity):
         for zone in zones:
             zid = zone.get("zone_id") or zone.get("id")
             if zid == self._zone_id:
-                return str(zone.get("window_rest_time", 0))
+                value = zone.get("window_rest_time")
+                return None if value is None else str(value)
         return ""
 
     async def async_set_value(self, value: str) -> None:
