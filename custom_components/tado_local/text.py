@@ -66,7 +66,8 @@ class TadoWindowOpenTimeout(CoordinatorEntity, TextEntity):
         for zone in zones:
             zid = zone.get("zone_id") or zone.get("id")
             if zid == self._zone_id:
-                return str(zone.get("window_open_time", 0))
+                value = zone.get("window_open_time")
+                return None if value is None else str(value)
         return ""
 
     async def async_set_value(self, value: str) -> None:
@@ -126,7 +127,8 @@ class TadoWindowRestTimeout(CoordinatorEntity, TextEntity):
         for zone in zones:
             zid = zone.get("zone_id") or zone.get("id")
             if zid == self._zone_id:
-                return str(zone.get("window_rest_time", 0))
+                value = zone.get("window_rest_time")
+                return None if value is None else str(value)
         return ""
 
     async def async_set_value(self, value: str) -> None:
